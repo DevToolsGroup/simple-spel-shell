@@ -172,6 +172,7 @@ public Object runScript(String script, Object args) {
         ShellUtils.lineReader(script),
         replConfigForScript.getExprBlockOpenMarker(),
         replConfigForScript.getExprBlockCloseMarker(),
+        replConfigForScript.getExprBlockLineSeparator(),
         replConfigForScript.getCommentLineMarker(),
         replConfigForScript.getCommentBlockOpenMarker(),
         replConfigForScript.getCommentBlockCloseMarker()
