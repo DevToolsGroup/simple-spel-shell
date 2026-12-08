@@ -3,6 +3,10 @@ package org.devtoolsgroup.simplespelshell;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
 
 class ShellUtilsTest {
 
@@ -50,11 +54,48 @@ class ShellUtilsTest {
     }
 
     @Test
-    void expressionReaderJoinsExpressionBlockLinesWithNoSeparatorJustLikeTrailingBackslash() {
-        Assertions.assertEquals("abcdef", readOneExpression("<<abc\ndef\n>>"));
-        Assertions.assertEquals("abc def", readOneExpression("<<abc \ndef\n>>"));
-        Assertions.assertEquals("abc  def", readOneExpression("<<abc \n def\n>>"));
-        Assertions.assertEquals("abcdefghi", readOneExpression("<<abc\ndef\nghi\n>>"));
+    void expressionReaderJoinsExpressionBlockLinesWithNewlineByDefault() {
+        Assertions.assertEquals("abc\ndef", readOneExpression("<<abc\ndef\n>>"));
+        Assertions.assertEquals("abc \ndef", readOneExpression("<<abc \ndef\n>>"));
+        Assertions.assertEquals("abc \n def", readOneExpression("<<abc \n def\n>>"));
+        Assertions.assertEquals("abc\ndef\nghi", readOneExpression("<<abc\ndef\nghi\n>>"));
+        // empty lines inside the block are content lines too
+        Assertions.assertEquals("abc\n\ndef", readOneExpression("<<abc\n\ndef\n>>"));
+    }
+
+    @Test
+    void expressionReaderJoinsExpressionBlockLinesWithConfiguredSeparator() {
+        Assertions.assertEquals("abc + def + ghi", readBlockWithSeparator("<<abc\ndef\nghi\n>>", " + "));
+        Assertions.assertEquals("abcdefghi", readBlockWithSeparator("<<abc\ndef\nghi\n>>", ""));
+        // separator goes only between content lines: not after a bare opener, not around skipped comments
+        Assertions.assertEquals(
+            "abc|def|ghi",
+            readBlockWithSeparator("<<\nabc\n// comment\ndef\n/* block\n*/\nghi\n>>", "|")
+        );
+        Assertions.assertEquals("abc", readBlockWithSeparator("<<abc\n>>", "|"));
+        Assertions.assertEquals("", readBlockWithSeparator("<<\n>>", "|"));
+    }
+
+    @Test
+    void expressionReaderJoinsExpressionBlockLinesWithNoSeparatorWhenSeparatorIsNull() {
+        Assertions.assertEquals("abcdefghi", readBlockWithSeparator("<<abc\ndef\nghi\n>>", null));
+        Assertions.assertEquals("abc def", readBlockWithSeparator("<<abc \ndef\n>>", null));
+    }
+
+    @Test
+    void expressionReaderDoesNotApplyExpressionBlockSeparatorToTrailingBackslashLines() {
+        Assertions.assertEquals("abcdefghi", readBlockWithSeparator("abc\\\ndef\\\nghi", "|"));
+    }
+
+    @Test
+    void saveExprToHistFileReplacesLineBreakGroupsWithASingleSpace() throws IOException {
+        File histFile = File.createTempFile("hist", ".txt");
+        histFile.deleteOnExit();
+        ShellUtils.saveExprToHistFile("a\nb\r\nc\n\n\r\rd", histFile);
+        List<String> lines = ShellUtils.loadHistory(histFile);
+        Assertions.assertEquals(2, lines.size());
+        Assertions.assertEquals("", lines.get(0));
+        Assertions.assertTrue(lines.get(1).endsWith(" a b c d"), lines.get(1));
     }
 
     @Test
@@ -68,7 +109,7 @@ class ShellUtilsTest {
 
     @Test
     void expressionReaderTreatsBareOpenerAsContributingNoContentOfItsOwn() {
-        Assertions.assertEquals("foobar", readOneExpression("<<\nfoo\nbar\n>>"));
+        Assertions.assertEquals("foo\nbar", readOneExpression("<<\nfoo\nbar\n>>"));
         Assertions.assertEquals("", readOneExpression("<<\n>>"));
     }
 
@@ -86,7 +127,7 @@ class ShellUtilsTest {
     @Test
     void expressionReaderTreatsBackslashesInsideExpressionBlockVerbatim() {
         Assertions.assertEquals(
-            " foo \\still \\ literal backslash",
+            " foo \\\nstill \\ literal backslash",
             readOneExpression("<< foo \\\nstill \\ literal backslash\n>>")
         );
     }
@@ -94,7 +135,7 @@ class ShellUtilsTest {
     @Test
     void expressionReaderSkipsCommentOnExpressionBlockOpenerLine() {
         Assertions.assertEquals(
-            "expressioncontinuation",
+            "expression\ncontinuation",
             readOneExpression("<< // this is a comment\nexpression\ncontinuation\n>>")
         );
         Assertions.assertEquals("abc", readOneExpression("<<// no space\nabc\n>>"));
@@ -114,7 +155,7 @@ class ShellUtilsTest {
             "continuation",
             ">>"
         );
-        Assertions.assertEquals("expressioncontinuation", readOneExpression(text));
+        Assertions.assertEquals("expression\ncontinuation", readOneExpression(text));
         Assertions.assertEquals("abc", readOneExpression("<</*no space\n*/\nabc\n>>"));
     }
 
@@ -138,16 +179,16 @@ class ShellUtilsTest {
             ShellUtils.DEFAULT_COMMENT_BLOCK_OPEN_MARKER,
             ShellUtils.DEFAULT_COMMENT_BLOCK_CLOSE_MARKER
         ).readExpression();
-        Assertions.assertEquals(" // foobar", result);
+        Assertions.assertEquals(" // foo\nbar", result);
     }
 
     @Test
     void expressionReaderSkipsSingleLineCommentsInsideExpressionBlock() {
-        Assertions.assertEquals("abcghi", readOneExpression("<<abc\n//def\nghi\n>>"));
-        Assertions.assertEquals("abcghi", readOneExpression("<<abc\n    // def\nghi\n>>"));
+        Assertions.assertEquals("abc\nghi", readOneExpression("<<abc\n//def\nghi\n>>"));
+        Assertions.assertEquals("abc\nghi", readOneExpression("<<abc\n    // def\nghi\n>>"));
         // '//' not at the start of a line is literal content.
         Assertions.assertEquals("url('http://x')", readOneExpression("<<url('http://x')\n>>"));
-        Assertions.assertEquals("a.url('http://x')", readOneExpression("<<a\n.url('http://x')\n>>"));
+        Assertions.assertEquals("a\n.url('http://x')", readOneExpression("<<a\n.url('http://x')\n>>"));
     }
 
     @Test
@@ -164,7 +205,7 @@ class ShellUtilsTest {
             ">>"
         );
         Assertions.assertEquals(
-            "config = configBuilder()    .url('test-url')    .username('test-abc')    .password('test-def')",
+            "config = configBuilder()\n    .url('test-url')\n    .username('test-abc')\n    .password('test-def')",
             readOneExpression(text)
         );
     }
@@ -181,7 +222,7 @@ class ShellUtilsTest {
             "def",
             ">>"
         );
-        Assertions.assertEquals("abcdef", readOneExpression(text));
+        Assertions.assertEquals("abc\ndef", readOneExpression(text));
     }
 
     @Test
@@ -204,7 +245,7 @@ class ShellUtilsTest {
             "(*",
             "*)"
         ).readExpression();
-        Assertions.assertEquals("foo//still contentbar", result);
+        Assertions.assertEquals("foo\n//still content\nbar", result);
     }
 
     @Test
@@ -217,7 +258,7 @@ class ShellUtilsTest {
             null,
             null
         ).readExpression();
-        Assertions.assertEquals("foo//bar", result);
+        Assertions.assertEquals("foo\n//bar", result);
     }
 
     @Test
@@ -320,7 +361,7 @@ class ShellUtilsTest {
             "//#{",
             "}#"
         ).readExpression();
-        Assertions.assertEquals("foobar", result);
+        Assertions.assertEquals("foo\nbar", result);
     }
 
     @Test
@@ -338,6 +379,18 @@ class ShellUtilsTest {
 
     private String readOneExpression(String text) {
         return ShellUtils.expressionReader(ShellUtils.lineReader(text)).readExpression();
+    }
+
+    private static String readBlockWithSeparator(String text, String separator) {
+        return ShellUtils.expressionReader(
+            ShellUtils.lineReader(text),
+            ShellUtils.DEFAULT_EXPR_BLOCK_OPEN_MARKER,
+            ShellUtils.DEFAULT_EXPR_BLOCK_CLOSE_MARKER,
+            separator,
+            ShellUtils.DEFAULT_COMMENT_LINE_MARKER,
+            ShellUtils.DEFAULT_COMMENT_BLOCK_OPEN_MARKER,
+            ShellUtils.DEFAULT_COMMENT_BLOCK_CLOSE_MARKER
+        ).readExpression();
     }
 
     private void testSplit(String name, String... expectedSplit) {

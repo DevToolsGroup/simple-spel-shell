@@ -10,6 +10,7 @@ Full walkthrough: [tutorial page 12](../tutorial/12-repl-hooks.md).
 | `prompt` | `Function<Object, String>` | `_ -> "SpEL> "` (REPL); `null` (script) | Before reading a line, if non-`null`. |
 | `exprBlockOpenMarker` | `String` | `"<<"` | While reading — opens a multiline expression block; `null` disables expression blocks. |
 | `exprBlockCloseMarker` | `String` | `">>"` | While reading — closes a multiline expression block. |
+| `exprBlockLineSeparator` | `String` | `"\n"` | While reading — inserted between two content lines of a multiline expression block; `null` means no separator. Not used for trailing-`\` continuations. |
 | `commentLineMarker` | `String` | `"//"` | While reading — lines whose leading-whitespace-stripped content starts with it are skipped; `null` disables single-line comments. |
 | `commentBlockOpenMarker` | `String` | `"/*"` | While reading — opens a multiline comment block, independent of `commentLineMarker`; `null` disables comment blocks. |
 | `commentBlockCloseMarker` | `String` | `"*/"` | While reading — closes a multiline comment block. |

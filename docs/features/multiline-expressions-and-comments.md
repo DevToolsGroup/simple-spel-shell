@@ -10,6 +10,8 @@ For a long expression or a comment spanning many lines this gets awkward,
 since every line needs its own trailing `\` or leading `//`.
 
 Multiline blocks are a second, block-based way to write both.
+Unlike trailing `\`, an expression block keeps the line breaks:
+its lines are joined with a newline by default (see [Line separator](#line-separator)).
 An **expression block** starts with `<<` and ends with a `>>` line:
 
 ```
@@ -43,9 +45,8 @@ All five markers (`<<`, `>>`, `//`, `/*`, `*/`) are defaults and can be changed 
 ### Expression blocks
 
 Everything between the opener and the closing `>>` line becomes one expression,
-concatenated with **no separator inserted**.
-An expression block is a stand-in for a chain of trailing-`\` continuations and behaves exactly like one:
-no whitespace is added or removed anywhere.
+with the lines **joined by a newline** (`"\n"`) by default.
+Apart from that separator, no whitespace is added or removed anywhere:
 
 ```
 <<result = 1
@@ -53,18 +54,29 @@ no whitespace is added or removed anywhere.
 >>
 ```
 
-is read as `"result = 1+ 2"`.
-The same gotcha as with trailing `\` applies:
-without whitespace at the end of one line or the start of the next, the two lines run together.
-Leading whitespace is kept too, so indenting the continuation line is enough to separate them:
+is read as `"result = 1\n+ 2"`.
+SpEL treats a newline as whitespace, so this evaluates like `result = 1 + 2`.
+Inside a string literal that spans several lines, though, the newline becomes part of the string.
 
-```
-<<result = 1
- + 2
->>
+#### Line separator
+
+The separator is the `exprBlockLineSeparator` field of `ReplConfig` and defaults to `"\n"`:
+
+```java
+getReplConfig().setExprBlockLineSeparator(" ");
 ```
 
-is read as `"result = 1 + 2"`.
+It is inserted only between two lines that contribute content to the expression:
+
+- nothing is added before the first line or after the last one;
+- a bare `<<` opener, or one followed only by a comment, contributes no line of its own,
+  so `<<`, `foo`, `bar`, `>>` is read as `"foo\nbar"`, not `"\nfoo\nbar"`;
+- skipped comment lines and comment blocks contribute nothing, so they don't add extra separators;
+- an empty line inside the block is a content line, so it does add a separator.
+
+Setting it to `null` (or `""`) joins the lines with nothing in between,
+the same way trailing-`\` continuations are joined.
+The separator only applies to expression blocks: trailing-`\` continuations never insert anything.
 
 No whitespace is required after the opening `<<`
 — content can start immediately (`<<foo`) or after any amount of whitespace (`<<  foo`).
@@ -125,8 +137,8 @@ Lines inside an expression block can be commented out, which is handy for switch
 >>
 ```
 
-is read as `"config = configBuilder()    .url('test-url')    .username('test-abc')    .password('test-def')"`.
-The remaining lines are still concatenated with no separator, so their indentation stays in the expression.
+is read as `"config = configBuilder()\n    .url('test-url')\n    .username('test-abc')\n    .password('test-def')"`.
+The remaining lines are joined with the separator, and their indentation stays in the expression.
 
 Inside an expression block, each line is handled as follows:
 
@@ -134,7 +146,7 @@ Inside an expression block, each line is handled as follows:
 2. A line starting with `/*` (after leading whitespace) opens a comment block,
    which is skipped up to its matching `*/`, nested comment blocks included.
 3. A line starting with `//` (after leading whitespace) is a single-line comment and is skipped.
-4. Any other line is appended to the expression as is.
+4. Any other line is appended to the expression as is, after the separator.
 
 Only whole lines are comments.
 A `//` or `/*` after other content on the same line is literal expression text,
@@ -152,7 +164,7 @@ continuation
 >>
 ```
 
-is read as `"expressioncontinuation"`.
+is read as `"expression\ncontinuation"`.
 
 If it starts with `/*`, a comment block is opened and skipped up to its matching `*/` line,
 after which the expression block continues until its own `>>`:
@@ -166,12 +178,13 @@ continuation
 >>
 ```
 
-is also read as `"expressioncontinuation"`.
+is also read as `"expression\ncontinuation"`.
 Note that this form needs two closing lines: `*/` closes the comment block, and `>>` closes the expression block.
 
 ### Configuring the markers
 
-Each marker is a plain `String` field on `ReplConfig`:
+Each marker is a plain `String` field on `ReplConfig`
+(the expression block separator is configured separately, see [Line separator](#line-separator)):
 
 | Field                     | Default |
 |---------------------------|---------|
@@ -201,9 +214,9 @@ For example, with `commentLineMarker` set to `null`, a `//` line inside an expre
 
 As with every `ReplConfig` field, `getReplConfig()` (interactive) and `getReplConfigForScript()` (scripts)
 are configured independently.
-The script config copies its markers from the interactive config when the shell is constructed,
+The script config copies its markers and the separator from the interactive config when the shell is constructed,
 so a later change to one of them doesn't affect the other — set both if scripts should also use the custom markers.
-A sub-shell starts with copies of its parent shell's markers.
+A sub-shell starts with copies of its parent shell's markers and separator.
 
 ### Known limitations
 
@@ -247,7 +260,7 @@ It checks for a comment-block opener first, then for an expression-block opener.
   It tracks the depth by counting every line that starts with the open marker as a nested opener.
   Afterwards `readExpr` continues with the next line, so a comment block can be followed by any expression.
 - An expression block is read by `readExpressionBlock`,
-  which joins lines with no separator until the closing marker line,
+  which joins content lines with the configured separator until the closing marker line,
   then returns immediately.
   No trailing-`\` processing happens afterward,
   the same way a plain, non-backslash-terminated line ends `readExpr`.
@@ -257,9 +270,11 @@ if it starts with the comment block open marker, `skipCommentBlock` is called;
 if it is a comment line (`isCommentLine`), it is dropped; otherwise it starts the expression.
 Each following line is then checked in order:
 the expression block close marker first, then the comment block open marker (handled by `skipCommentBlock`),
-then the single-line comment marker (`isCommentLine`); anything else is appended.
+then the single-line comment marker (`isCommentLine`); anything else is appended,
+preceded by the separator if the block already has content.
 
-The markers are passed from `ReplConfig` through `ShellUtils.expressionReader(...)`
+The markers and the separator are passed from `ReplConfig` through `ShellUtils.expressionReader(...)`
 into `readExpr` and `readExpressionBlock`.
-Their defaults are the `ShellUtils.DEFAULT_*_MARKER` constants,
+Their defaults are the `ShellUtils.DEFAULT_*_MARKER` constants and `ShellUtils.DEFAULT_EXPR_BLOCK_LINE_SEPARATOR`,
 which the single-argument `expressionReader(LineReader)` overload also uses.
+The six-argument overload without a separator parameter uses `DEFAULT_EXPR_BLOCK_LINE_SEPARATOR` too.

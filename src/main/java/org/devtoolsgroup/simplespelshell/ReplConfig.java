@@ -35,6 +35,7 @@ public class ReplConfig {
     private Function<Object, String> prompt;
     private String exprBlockOpenMarker;
     private String exprBlockCloseMarker;
+    private String exprBlockLineSeparator;
     private String commentLineMarker;
     private String commentBlockOpenMarker;
     private String commentBlockCloseMarker;
@@ -105,6 +106,14 @@ public class ReplConfig {
 
     public void setExprBlockCloseMarker(String exprBlockCloseMarker) {
         this.exprBlockCloseMarker = exprBlockCloseMarker;
+    }
+
+    public String getExprBlockLineSeparator() {
+        return exprBlockLineSeparator;
+    }
+
+    public void setExprBlockLineSeparator(String exprBlockLineSeparator) {
+        this.exprBlockLineSeparator = exprBlockLineSeparator;
     }
 
     public String getCommentLineMarker() {

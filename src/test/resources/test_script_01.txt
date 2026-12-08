@@ -10,7 +10,7 @@ he `len
 // `pat` gets replaced with npat('pat')
 he `len`
 
-// a multiline expression block, joined with no separator, just like trailing slashes
+// a multiline expression block, its lines joined with a newline
 <<1+
 2+
 3

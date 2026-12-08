@@ -22,6 +22,8 @@ public static void main(String[] args) {
 Every evaluated expression gets appended to that file as `<ISO-8601 timestamp> <what you typed>`
 — specifically, what you typed *before* shorthand rewriting,
 so the history stays readable rather than filling up with expanded `var('x', ...)` calls.
+Each entry stays on a single line:
+any run of consecutive line breaks (`\n`, `\r`) in a multiline expression is replaced with a single space.
 Three kinds of expressions are deliberately excluded from the log:
 anything that rewrites to `help(...)`, `hist(...)`, or `exit(...)`
 — so browsing your own history doesn't clutter the history itself.
@@ -129,17 +131,21 @@ drop it and the two halves join with no separator at all, producing `review,and`
 ## An alternative: multiline blocks
 
 The trailing-`\` approach above needs every line to end in `\`.
-A second mechanism covers the same need without a per-line marker — `<<` is essentially a stand-in for a whole
-chain of trailing-`\` continuations, and behaves exactly like one: lines are concatenated with nothing inserted:
+A second mechanism covers the same need without a per-line marker — a `<<` ... `>>` block.
+Unlike trailing `\`, a block keeps the line breaks: its lines are joined with a newline (`"\n"`) by default:
 
 ```
-<< addTask('Draft the Q3 planning doc, circulate it for review,
- and schedule the kickoff meeting')
+<< addTask(
+    'Draft the Q3 planning doc, circulate it for review, and schedule the kickoff meeting'
+)
 >>
 ```
 
-(note the leading space before `and` on the second line — drop it and the two halves join with no separator
-at all, producing `review,and` instead)
+SpEL treats the newlines as whitespace, so this is the same call as the one-line form.
+Inside a string literal, though, a newline is kept as part of the string,
+so splitting the title itself across two lines of a block would put a line break into the task's title.
+The separator is configurable with `ReplConfig.setExprBlockLineSeparator(...)`;
+set it to `null` to join the lines with nothing in between, exactly like trailing `\`.
 
 No whitespace is required right after `<<` at all — content can start immediately
 (`<<addTask(...)`) with nothing stripped or added.

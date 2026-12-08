@@ -116,6 +116,7 @@ public class FileSystemAwareSpelShellImpl extends BaseSpelShellImpl implements F
             ShellUtils.lineReader(workingDirectory.getFile(path)),
             getReplConfigForScript().getExprBlockOpenMarker(),
             getReplConfigForScript().getExprBlockCloseMarker(),
+            getReplConfigForScript().getExprBlockLineSeparator(),
             getReplConfigForScript().getCommentLineMarker(),
             getReplConfigForScript().getCommentBlockOpenMarker(),
             getReplConfigForScript().getCommentBlockCloseMarker()

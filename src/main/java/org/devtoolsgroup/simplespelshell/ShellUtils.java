@@ -63,9 +63,11 @@ public class ShellUtils {
     private static final Pattern TRAILING_SLASHES_PAT = pat("^(.*)\\\\\\s*$");
     public static final String DEFAULT_EXPR_BLOCK_OPEN_MARKER = "<<";
     public static final String DEFAULT_EXPR_BLOCK_CLOSE_MARKER = ">>";
+    public static final String DEFAULT_EXPR_BLOCK_LINE_SEPARATOR = "\n";
     public static final String DEFAULT_COMMENT_LINE_MARKER = "//";
     public static final String DEFAULT_COMMENT_BLOCK_OPEN_MARKER = "/*";
     public static final String DEFAULT_COMMENT_BLOCK_CLOSE_MARKER = "*/";
+    private static final Pattern LINE_BREAKS_PAT = pat("[\\r\\n]+");
     private static final Pattern NAME_SPLIT_PAT = Pattern.compile(
         "(?<=[a-z])(?=[A-Z])" +
             "|(?<=[^_])(?=_)|(?<=_)(?=[^_])" +
@@ -106,10 +108,35 @@ public class ShellUtils {
         String commentBlockOpenMarker,
         String commentBlockCloseMarker
     ) {
+        return expressionReader(
+            lineReader,
+            exprBlockOpenMarker,
+            exprBlockCloseMarker,
+            DEFAULT_EXPR_BLOCK_LINE_SEPARATOR,
+            commentLineMarker,
+            commentBlockOpenMarker,
+            commentBlockCloseMarker
+        );
+    }
+
+    /**
+     * @param exprBlockLineSeparator inserted between two consecutive content lines of an expression block;
+     *                               {@code null} means no separator
+     */
+    public static ExpressionReader expressionReader(
+        LineReader lineReader,
+        String exprBlockOpenMarker,
+        String exprBlockCloseMarker,
+        String exprBlockLineSeparator,
+        String commentLineMarker,
+        String commentBlockOpenMarker,
+        String commentBlockCloseMarker
+    ) {
         return () -> readExpr(
             lineReader,
             exprBlockOpenMarker,
             exprBlockCloseMarker,
+            exprBlockLineSeparator,
             commentLineMarker,
             commentBlockOpenMarker,
             commentBlockCloseMarker
@@ -121,6 +148,7 @@ public class ShellUtils {
             lineReader,
             DEFAULT_EXPR_BLOCK_OPEN_MARKER,
             DEFAULT_EXPR_BLOCK_CLOSE_MARKER,
+            DEFAULT_EXPR_BLOCK_LINE_SEPARATOR,
             DEFAULT_COMMENT_LINE_MARKER,
             DEFAULT_COMMENT_BLOCK_OPEN_MARKER,
             DEFAULT_COMMENT_BLOCK_CLOSE_MARKER
@@ -212,7 +240,7 @@ public class ShellUtils {
     public static void saveExprToHistFile(String expr, File histFile) {
         try (FileWriter wr = new FileWriter(histFile, StandardCharsets.UTF_8, true)) {
             wr.append("\n").append(Instant.now().truncatedTo(ChronoUnit.SECONDS).toString())
-                .append(" ").append(expr);
+                .append(" ").append(LINE_BREAKS_PAT.matcher(expr).replaceAll(" "));
         } catch (IOException ex) {
             throw new ShellException(ex);
         }
@@ -282,6 +310,7 @@ public class ShellUtils {
         LineReader lineReader,
         String exprBlockOpenMarker,
         String exprBlockCloseMarker,
+        String exprBlockLineSeparator,
         String commentLineMarker,
         String commentBlockOpenMarker,
         String commentBlockCloseMarker
@@ -304,6 +333,7 @@ public class ShellUtils {
                         withoutLeadingWs,
                         exprBlockOpenMarker,
                         exprBlockCloseMarker,
+                        exprBlockLineSeparator,
                         commentLineMarker,
                         commentBlockOpenMarker,
                         commentBlockCloseMarker
@@ -357,16 +387,20 @@ public class ShellUtils {
         String openerLine,
         String exprBlockOpenMarker,
         String exprBlockCloseMarker,
+        String exprBlockLineSeparator,
         String commentLineMarker,
         String commentBlockOpenMarker,
         String commentBlockCloseMarker
     ) {
+        String separator = exprBlockLineSeparator == null ? "" : exprBlockLineSeparator;
         String openerRemainder = openerLine.substring(exprBlockOpenMarker.length());
         StringBuilder sb = new StringBuilder();
+        boolean hasContent = false;
         if (commentBlockOpenMarker != null && openerRemainder.stripLeading().startsWith(commentBlockOpenMarker)) {
             skipCommentBlock(lineReader, commentBlockOpenMarker, commentBlockCloseMarker);
-        } else if (!isCommentLine(openerRemainder, commentLineMarker)) {
+        } else if (!openerRemainder.isEmpty() && !isCommentLine(openerRemainder, commentLineMarker)) {
             sb.append(openerRemainder);
+            hasContent = true;
         }
         while (true) {
             String line = lineReader.readLine();
@@ -387,7 +421,11 @@ public class ShellUtils {
             if (isCommentLine(line, commentLineMarker)) {
                 continue;
             }
+            if (hasContent) {
+                sb.append(separator);
+            }
             sb.append(line);
+            hasContent = true;
         }
     }
 

@@ -46,9 +46,13 @@ SpEL> he `len`
 setLastEvalResultMaxPrintLength(lastEvalResultMaxPrintLength: int): void
       └ result: null
 
-// a multiline expression block, joined with no separator, just like trailing slashes
-SpEL> 1+2+3
-      ├ evaluating: 1+2+3
+// a multiline expression block, its lines joined with a newline
+SpEL> 1+
+2+
+3
+      ├ evaluating: 1+
+2+
+3
       └ result: 6
 
 SpEL> 1+1

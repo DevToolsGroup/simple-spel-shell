@@ -78,6 +78,7 @@ public class CoreSpelShellImpl implements CoreSpelShell {
             replConfig.setPrompt(_ -> "SpEL> ");
             replConfig.setExprBlockOpenMarker(ShellUtils.DEFAULT_EXPR_BLOCK_OPEN_MARKER);
             replConfig.setExprBlockCloseMarker(ShellUtils.DEFAULT_EXPR_BLOCK_CLOSE_MARKER);
+            replConfig.setExprBlockLineSeparator(ShellUtils.DEFAULT_EXPR_BLOCK_LINE_SEPARATOR);
             replConfig.setCommentLineMarker(ShellUtils.DEFAULT_COMMENT_LINE_MARKER);
             replConfig.setCommentBlockOpenMarker(ShellUtils.DEFAULT_COMMENT_BLOCK_OPEN_MARKER);
             replConfig.setCommentBlockCloseMarker(ShellUtils.DEFAULT_COMMENT_BLOCK_CLOSE_MARKER);
@@ -96,6 +97,7 @@ public class CoreSpelShellImpl implements CoreSpelShell {
             replConfigForScript.setExprBlockOpenMarker(replConfig.getExprBlockOpenMarker());
             replConfigForScript.setExprBlockCloseMarker(replConfig.getExprBlockCloseMarker());
             replConfigForScript.setCommentLineMarker(replConfig.getCommentLineMarker());
+            replConfigForScript.setExprBlockLineSeparator(replConfig.getExprBlockLineSeparator());
             replConfigForScript.setCommentBlockOpenMarker(replConfig.getCommentBlockOpenMarker());
             replConfigForScript.setCommentBlockCloseMarker(replConfig.getCommentBlockCloseMarker());
             replConfigForScript.setExpressionInterceptor(makeDefaultExpressionInterceptor(true));
@@ -114,6 +116,7 @@ public class CoreSpelShellImpl implements CoreSpelShell {
             replConfig.setPrompt(parentReplConfig.getPrompt());
             replConfig.setExprBlockOpenMarker(parentReplConfig.getExprBlockOpenMarker());
             replConfig.setExprBlockCloseMarker(parentReplConfig.getExprBlockCloseMarker());
+            replConfig.setExprBlockLineSeparator(parentReplConfig.getExprBlockLineSeparator());
             replConfig.setCommentLineMarker(parentReplConfig.getCommentLineMarker());
             replConfig.setCommentBlockOpenMarker(parentReplConfig.getCommentBlockOpenMarker());
             replConfig.setCommentBlockCloseMarker(parentReplConfig.getCommentBlockCloseMarker());
@@ -128,6 +131,7 @@ public class CoreSpelShellImpl implements CoreSpelShell {
             replConfigForScript.setPrompt(parentReplConfigForScript.getPrompt());
             replConfigForScript.setExprBlockOpenMarker(parentReplConfigForScript.getExprBlockOpenMarker());
             replConfigForScript.setExprBlockCloseMarker(parentReplConfigForScript.getExprBlockCloseMarker());
+            replConfigForScript.setExprBlockLineSeparator(parentReplConfigForScript.getExprBlockLineSeparator());
             replConfigForScript.setCommentLineMarker(parentReplConfigForScript.getCommentLineMarker());
             replConfigForScript.setCommentBlockOpenMarker(parentReplConfigForScript.getCommentBlockOpenMarker());
             replConfigForScript.setCommentBlockCloseMarker(parentReplConfigForScript.getCommentBlockCloseMarker());
@@ -151,6 +155,7 @@ public class CoreSpelShellImpl implements CoreSpelShell {
             console::read,
             replConfig.getExprBlockOpenMarker(),
             replConfig.getExprBlockCloseMarker(),
+            replConfig.getExprBlockLineSeparator(),
             replConfig.getCommentLineMarker(),
             replConfig.getCommentBlockOpenMarker(),
             replConfig.getCommentBlockCloseMarker()
@@ -171,6 +176,7 @@ public class CoreSpelShellImpl implements CoreSpelShell {
             ShellUtils.lineReader(script),
             replConfigForScript.getExprBlockOpenMarker(),
             replConfigForScript.getExprBlockCloseMarker(),
+            replConfigForScript.getExprBlockLineSeparator(),
             replConfigForScript.getCommentLineMarker(),
             replConfigForScript.getCommentBlockOpenMarker(),
             replConfigForScript.getCommentBlockCloseMarker()
@@ -191,6 +197,7 @@ public class CoreSpelShellImpl implements CoreSpelShell {
             scriptLineReader,
             replConfigForScript.getExprBlockOpenMarker(),
             replConfigForScript.getExprBlockCloseMarker(),
+            replConfigForScript.getExprBlockLineSeparator(),
             replConfigForScript.getCommentLineMarker(),
             replConfigForScript.getCommentBlockOpenMarker(),
             replConfigForScript.getCommentBlockCloseMarker()
